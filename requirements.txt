@@ -1,0 +1,9 @@
+yt-dlp>=2025.1.26
+opencv-python>=4.11.0.86
+openai>=1.68.2
+python-dotenv>=1.0.1
+fastapi>=0.115.12
+uvicorn>=0.34.0
+jinja2>=3.1.6
+python-multipart>=0.0.20
+markdown>=3.7

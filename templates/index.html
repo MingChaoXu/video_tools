@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>视频学习整理助手</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <div class="page-noise"></div>
+    <div class="page-grid"></div>
+    <div class="processing-overlay" id="processing-overlay" aria-hidden="true">
+      <div class="processing-dialog panel">
+        <div class="processing-head">
+          <span class="eyebrow">Processing</span>
+          <strong id="processing-stage-title">正在建立分析任务</strong>
+        </div>
+        <p class="processing-text" id="processing-stage-text">
+          页面正在处理你的视频请求，完成后会自动展示结果。
+        </p>
+        <div class="processing-pulse" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+        <div class="processing-steps">
+          <div class="processing-step is-active" data-step-index="0">
+            <span class="step-index">01</span>
+            <div>
+              <strong>获取视频信息</strong>
+              <span>检查链接、读取视频元数据</span>
+            </div>
+          </div>
+          <div class="processing-step" data-step-index="1">
+            <span class="step-index">02</span>
+            <div>
+              <strong>下载视频素材</strong>
+              <span>拉取视频流、字幕和必要文件</span>
+            </div>
+          </div>
+          <div class="processing-step" data-step-index="2">
+            <span class="step-index">03</span>
+            <div>
+              <strong>提取关键帧</strong>
+              <span>优先走 OpenCV，必要时用 ffmpeg 兜底</span>
+            </div>
+          </div>
+          <div class="processing-step" data-step-index="3">
+            <span class="step-index">04</span>
+            <div>
+              <strong>生成学习文案</strong>
+              <span>整理摘要、笔记、卡片和复习问题</span>
+            </div>
+          </div>
+        </div>
+        <div class="processing-foot">
+          <span id="processing-stage-hint">通常需要 1 到 3 分钟，请稍等。</span>
+        </div>
+      </div>
+    </div>
+
+    <header class="topbar shell">
+      <a class="brand" href="/">
+        <span class="brand-mark">VS</span>
+        <span class="brand-text">
+          <strong>Video Study Bureau</strong>
+          <small>视频学习整理助手</small>
+        </span>
+      </a>
+      <div class="topbar-note">把视频拆成笔记、卡片和复习线索</div>
+    </header>
+
+    <main class="shell page">
+      <section class="hero reveal">
+        <div class="hero-copy">
+          <span class="eyebrow">Editorial Workspace</span>
+          <h1>把视频内容整理成一份真正能复习的学习档案。</h1>
+          <p class="hero-text">
+            输入一个 B 站链接，系统会自动抓取视频信息、提取关键帧，并把原始内容重组为更适合学习和沉淀的结构化材料。
+          </p>
+          <div class="signal-strip">
+            <div>
+              <strong>01</strong>
+              <span>抓取视频与字幕</span>
+            </div>
+            <div>
+              <strong>02</strong>
+              <span>识别关键画面</span>
+            </div>
+            <div>
+              <strong>03</strong>
+              <span>输出学习文案</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-stage">
+          <div class="stage-window panel">
+            <div class="window-head">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+            <div class="window-body">
+              <div class="stage-card stage-card-main">
+                <span class="card-label">Learning Output</span>
+                <h2>摘要、知识卡片、复习问题一次生成</h2>
+                <p>更适合课程、教程、访谈与知识分享类视频，而不是普通概括。</p>
+              </div>
+              <div class="stage-stack">
+                <div class="stage-card accent">
+                  <span class="metric-value">{{ recent_sessions|length }}</span>
+                  <span class="metric-label">最近分析记录</span>
+                </div>
+                <div class="stage-card mini">
+                  <span class="mini-title">Output Format</span>
+                  <span class="mini-line">Markdown Notes</span>
+                  <span class="mini-line">Keyframe Gallery</span>
+                  <span class="mini-line">Review Questions</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="workspace">
+        <form class="panel control-panel reveal" id="analysis-form" method="post" action="/analyze">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">New Analysis</span>
+              <h2>发起一轮内容整理</h2>
+            </div>
+            <button class="submit-button" type="submit">
+              <span class="button-idle">开始分析</span>
+              <span class="button-loading">处理中...</span>
+            </button>
+          </div>
+
+          <label class="field field-wide">
+            <span>视频链接</span>
+            <input
+              type="url"
+              name="video_url"
+              placeholder="https://www.bilibili.com/video/BV..."
+              value="{{ form_data.video_url }}"
+              required
+            />
+          </label>
+
+          <div class="field-grid">
+            <label class="field">
+              <span>Cookies 文件</span>
+              <input
+                type="text"
+                name="cookies_file"
+                placeholder="/mnt/d/path/to/cookies.txt"
+                value="{{ form_data.cookies_file }}"
+              />
+            </label>
+
+            <label class="field">
+              <span>关键帧数量</span>
+              <input type="number" name="max_keyframes" min="3" max="12" value="{{ form_data.max_keyframes }}" />
+            </label>
+
+            <label class="field">
+              <span>采样间隔（秒）</span>
+              <input type="number" name="sample_seconds" min="2" max="20" value="{{ form_data.sample_seconds }}" />
+            </label>
+          </div>
+
+          <label class="field field-wide">
+            <span>附加要求</span>
+            <textarea name="extra_instruction" rows="5" placeholder="例如：请突出方法论、步骤和案例。">{{ form_data.extra_instruction }}</textarea>
+          </label>
+
+          {% if error_message %}
+          <div class="message message-error">{{ error_message }}</div>
+          {% else %}
+          <div class="message message-hint">处理过程通常需要 1 到 3 分钟。页面会在完成后直接展示结果。</div>
+          {% endif %}
+        </form>
+
+        <aside class="panel side-panel reveal">
+          <div class="section-head compact">
+            <div>
+              <span class="eyebrow">Usage Notes</span>
+              <h2>更适合这样使用</h2>
+            </div>
+          </div>
+
+          <div class="note-list">
+            <article>
+              <strong>教程视频优先</strong>
+              <p>课程、方法论、知识分享类视频最适合这套流程，字幕越完整，输出越稳定。</p>
+            </article>
+            <article>
+              <strong>路径使用 WSL 格式</strong>
+              <p>如果视频需要 cookies，请填写 Linux 路径，例如 `/mnt/d/path/to/cookies.txt`。</p>
+            </article>
+            <article>
+              <strong>结果会被留档</strong>
+              <p>每次分析会保存在 `runs/`，方便之后继续复盘、导出或重写文案。</p>
+            </article>
+          </div>
+
+          {% if recent_sessions %}
+          <div class="recent-block">
+            <div class="recent-title">最近分析</div>
+            <div class="recent-list">
+              {% for session in recent_sessions %}
+              <a class="recent-card" href="{{ session.session_url }}">
+                {% if session.preview_image_url %}
+                <img class="recent-thumb" src="{{ session.preview_image_url }}" alt="{{ session.title }}" loading="lazy" />
+                {% endif %}
+                <div class="recent-copy">
+                  <strong>{{ session.title }}</strong>
+                  <span>{{ session.uploader }}</span>
+                </div>
+                <div class="recent-meta">{{ session.duration }}</div>
+              </a>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+        </aside>
+      </section>
+
+      {% if result %}
+      <section class="results reveal">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Final Output</span>
+            <h2>{{ result.title }}</h2>
+          </div>
+          <a class="ghost-link" href="{{ result.summary_url }}" target="_blank">打开 Markdown</a>
+        </div>
+
+        <div class="result-grid">
+          <article class="panel summary-panel markdown-body">
+            {{ result.summary_html | safe }}
+          </article>
+
+          <aside class="result-sidebar">
+            <div class="panel meta-panel">
+              <div class="meta-row">
+                <span>UP 主</span>
+                <strong>{{ result.uploader }}</strong>
+              </div>
+              <div class="meta-row">
+                <span>时长</span>
+                <strong>{{ result.duration }}</strong>
+              </div>
+              <div class="meta-row">
+                <span>字幕</span>
+                <strong>{{ "已获取" if result.transcript_available else "未获取" }}</strong>
+              </div>
+              <div class="meta-row">
+                <span>输出目录</span>
+                <strong class="meta-path">{{ result.output_dir }}</strong>
+              </div>
+
+              <div class="link-stack">
+                {% if result.video_url %}
+                <a href="{{ result.video_url }}" target="_blank">打开原视频</a>
+                {% endif %}
+                {% if result.video_path_url %}
+                <a href="{{ result.video_path_url }}" target="_blank">查看本地视频文件</a>
+                {% endif %}
+                {% if result.transcript_url %}
+                <a href="{{ result.transcript_url }}" target="_blank">查看字幕文件</a>
+                {% endif %}
+              </div>
+            </div>
+
+            {% if result.tags %}
+            <div class="panel tags-panel">
+              <div class="panel-title">标签</div>
+              <div class="tag-list">
+                {% for tag in result.tags %}
+                <span>{{ tag }}</span>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            {% if result.description %}
+            <div class="panel description-panel">
+              <div class="panel-title">视频简介</div>
+              <p>{{ result.description }}</p>
+            </div>
+            {% endif %}
+          </aside>
+        </div>
+
+        <div class="section-head compact">
+          <div>
+            <span class="eyebrow">Frame Archive</span>
+            <h2>关键帧画廊</h2>
+          </div>
+        </div>
+
+        <div class="frame-grid">
+          {% for frame in result.keyframes %}
+          <figure class="panel frame-card">
+            <img src="{{ frame.url }}" alt="{{ frame.name }}" loading="lazy" />
+            <figcaption>
+              <strong>{{ frame.timestamp }}</strong>
+              <span>{{ frame.name }}</span>
+            </figcaption>
+          </figure>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    </main>
+  </body>
+</html>
+
